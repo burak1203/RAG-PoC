@@ -16,8 +16,8 @@ OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
 OPENAI_BASE_URL = os.getenv("OPENAI_BASE_URL", "")   # boşsa gerçek OpenAI
 VISION_MAX_TOKENS = int(os.getenv("VISION_MAX_TOKENS", "8192"))
 VISION_TIMEOUT = int(os.getenv("VISION_TIMEOUT", "120"))
-VISION_MODEL = os.getenv("VISION_MODEL", "gemini-3.5-flash")
-CHEAP_MODEL = os.getenv("CHEAP_MODEL", "gemini-3.5-flash")
+VISION_MODEL = os.getenv("VISION_MODEL", "gemini-3.1-flash-lite")
+CHEAP_MODEL = os.getenv("CHEAP_MODEL", "gemini-3.1-flash-lite")
 EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "gemini-embedding-001")
 COLLECTION_NAME = "sartname_chunks_v2"
 
