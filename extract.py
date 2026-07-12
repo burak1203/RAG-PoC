@@ -19,10 +19,11 @@ import hashlib
 import logging
 import subprocess
 import tempfile
+import time
 from pathlib import Path
 from typing import List, Optional
 
-from config import CACHE_DIR, RASTER_DPI, VISION_MODEL
+from config import CACHE_DIR, RASTER_DPI, VISION_MODEL, VISION_COOLDOWN
 
 logger = logging.getLogger(__name__)
 
@@ -77,7 +78,7 @@ def _rasterize_page(pdf_path: str, page: int, out_dir: Path) -> Path:
 def _vision_page_to_md(image_path: Path) -> str:
     from openai import OpenAI  # lazy: dry-run/offline yollar openai istemez
     from config import VISION_MAX_TOKENS, VISION_TIMEOUT
-    client = OpenAI(timeout=VISION_TIMEOUT)
+    client = OpenAI(timeout=VISION_TIMEOUT, max_retries=5)
     b64 = base64.b64encode(image_path.read_bytes()).decode()
     resp = client.chat.completions.create(
         model=VISION_MODEL,
@@ -132,5 +133,6 @@ def extract_pdf_to_markdown(pdf_path: str, pages: Optional[List[int]] = None) ->
                 logger.info("vision: sayfa %d/%d işleniyor...", page, target[-1])
                 md = _vision_page_to_md(img)
             md_file.write_text(md, encoding="utf-8")
+            time.sleep(VISION_COOLDOWN)   # RPM freni: sadece vision sonrası
         parts.append(f"<!-- page:{page} -->\n{md}")
     return "\n\n".join(parts)

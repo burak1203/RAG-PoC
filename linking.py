@@ -105,3 +105,16 @@ def apply_links(chunks, links: Dict[str, str]) -> int:
                 break
     logger.info("Linking: %d chunk'a item_slug yazıldı", n)
     return n
+
+def link_deep(markdown_sections_l3: List[dict], items: List[BomItem],
+              links: Dict[str, str]) -> Dict[str, str]:
+    """Tur 2: seviye-2'de bölüm bulamayan kalemler için seviye-3 başlıklarında
+    SADECE deterministik arama. LLM yok (tek-çağrı ilkesi korunur)."""
+    linked_slugs = set(links.values())
+    leftover_items = [it for it in items if it.slug not in linked_slugs]
+    if not leftover_items:
+        return {}
+    extra = deterministic_link(markdown_sections_l3, leftover_items)
+    if extra:
+        logger.info("Linking (derin tur, seviye-3): +%d bölüm eşleşti", len(extra))
+    return extra

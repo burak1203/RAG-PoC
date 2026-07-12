@@ -24,6 +24,7 @@ logger = logging.getLogger(__name__)
 _PAGE_MARK = re.compile(r"<!--\s*page:(\d+)\s*-->")
 _HEADING = re.compile(r"^(#{1,6})\s*(.+?)\s*$")
 _NUM_PREFIX = re.compile(r"^(\d+(?:\.\d+)*)\.?\s*(.*)$")
+_MAX_RESCUE_TITLE = 60   # kurtarılan başlık için azami uzunluk
 
 _TR = str.maketrans("çğıöşüÇĞİÖŞÜ", "cgiosuCGIOSU")
 
@@ -59,19 +60,31 @@ class Chunk:
     text: str
     metadata: dict
 
-
 def _parse_heading(line: str, cur_page: int):
     m = _HEADING.match(line)
-    if not m:
-        return None
-    hashes, rest = m.group(1), m.group(2)
-    nm = _NUM_PREFIX.match(rest)
+    if m:
+        hashes, rest = m.group(1), m.group(2)
+        nm = _NUM_PREFIX.match(rest)
+        if nm and nm.group(2):
+            num, title = nm.group(1), nm.group(2).strip()
+            level = num.count(".") + 1
+        else:
+            num, title, level = "", rest.strip(), len(hashes)
+        return Node(madde_path=num, title=title, level=level, page_start=cur_page)
+
+    # '#'sız başlık kurtarma: vision kalın basılmamış başlığa '#' koymayabilir.
+    # Yapısal sinyaller: 1-3 segmentli numara + kısa metin + cümle değil.
+    nm = _NUM_PREFIX.match(line.strip())
     if nm and nm.group(2):
         num, title = nm.group(1), nm.group(2).strip()
-        level = num.count(".") + 1
-    else:
-        num, title, level = "", rest.strip(), len(hashes)
-    return Node(madde_path=num, title=title, level=level, page_start=cur_page)
+        segments = num.count(".") + 1
+        if (segments <= 3 and len(title) <= _MAX_RESCUE_TITLE
+                and not title.endswith(".")
+                and len(title.split()) <= 6):
+            logger.debug("başlık kurtarıldı ('#'sız): %s. %s", num, title)
+            return Node(madde_path=num, title=title, level=segments,
+                        page_start=cur_page)
+    return None
 
 
 def build_tree(markdown: str) -> Node:
@@ -180,9 +193,13 @@ def make_chunks(markdown: str, ikn: str, doc_id: str) -> List[Chunk]:
     return chunks
 
 
-def level2_sections(markdown: str) -> List[dict]:
-    """Linking için: seviye-2 bölüm listesi (madde_path, title)."""
+def sections_at_level(markdown: str, level: int) -> List[dict]:
+    """Linking için: verilen seviyedeki bölüm listesi (madde_path, title)."""
     return [
         {"madde_path": n.madde_path, "title": n.title}
-        for n in _walk(build_tree(markdown)) if n.level == 2
+        for n in _walk(build_tree(markdown)) if n.level == level
     ]
+
+
+def level2_sections(markdown: str) -> List[dict]:
+    return sections_at_level(markdown, 2)

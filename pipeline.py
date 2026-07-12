@@ -18,7 +18,7 @@ from pathlib import Path
 import config
 import sql_store
 from bom import get_bom
-from linking import apply_links, link_all
+from linking import apply_links, link_all, link_deep
 from splitter import level2_sections, make_chunks, slugify
 
 logger = logging.getLogger("pipeline")
@@ -54,6 +54,19 @@ def cmd_ingest(args) -> int:
 
     # 1) Chunk üretimi (madde ağacı)
     chunks = make_chunks(md, ikn=ikn, doc_id=doc_id)
+    # BOM tablosu içeren chunk'ları işaretle (yapı sinyali: parser'ın
+    # kalem çıkarabildiği tablo). Aramalar bu chunk'ları varsayılan dışlar.
+    from bom import bom_from_markdown_table
+    bom_logger = logging.getLogger("bom")
+    old_level = bom_logger.level
+    bom_logger.setLevel(logging.WARNING)   # chunk başına log spam'ini sustur
+    n_bom_chunks = 0
+    for c in chunks:
+        is_bom = len(bom_from_markdown_table(c.text)) >= 3
+        c.metadata["is_bom_table"] = is_bom
+        n_bom_chunks += is_bom
+    bom_logger.setLevel(old_level)
+    logger.info("BOM tablosu içeren %d chunk işaretlendi", n_bom_chunks)
     if not chunks:
         logger.error("Chunk üretilemedi; doküman yapısı okunamamış olabilir.")
         return 1
@@ -64,8 +77,10 @@ def cmd_ingest(args) -> int:
         logger.warning("BOM boş: adet soruları cevaplanamaz, özellik araması çalışır.")
 
     # 3) Linking
+    from splitter import sections_at_level
     sections = level2_sections(md)
     links = link_all(sections, items, use_llm=not args.no_llm_link)
+    links.update(link_deep(sections_at_level(md, 3), items, links))
     apply_links(chunks, links)
 
     # 4) Kalıcılaştırma
@@ -92,6 +107,16 @@ def cmd_ingest(args) -> int:
     print(f"Bölüm eşleşmesi      : {len(links)}/{len(sections)} seviye-2 bölüm")
     print(f"Etiketlenen chunk    : {n_linked}/{len(chunks)}")
     print(f"spec_available       : {len(linked_slugs)} kalem")
+    # Yetim raporu
+    orphan_secs = sorted({c.metadata["section_title"] for c in chunks
+                          if not c.metadata["linked"]})
+    no_spec = [r["name"] for r in sql_store.all_items(conn, ikn)
+               if not r["spec_available"]]
+    print(f"--- YETİM RAPORU " + "-" * 32)
+    print(f"Kaleme bağlanamayan bölüm ({len(orphan_secs)}): "
+          f"{', '.join(orphan_secs) or '-'}")
+    print(f"Şartnamesi bulunamayan kalem ({len(no_spec)}): "
+          f"{', '.join(no_spec) or '-'}")
     if args.dry_run and chunks:
         sample = next(c for c in chunks
                       if c.metadata["level"] == "child" and c.metadata["linked"])
@@ -104,37 +129,87 @@ def cmd_ingest(args) -> int:
     return 0
 
 
-def _detect_item(question: str, conn, ikn: str):
+def _detect_items(question: str, conn, ikn: str) -> list:
+    """Üç katman: (1) tam slug eşleşmesi -> en spesifik tek kalem,
+    (2) kelime kökü eşleşmesi -> çok kalem, (3) boş liste."""
     qs = slugify(question)
-    best = None
-    for row in sql_store.all_items(conn, ikn):
-        if row["slug"] and row["slug"] in qs:
-            if best is None or len(row["slug"]) > len(best["slug"]):
-                best = row
-    return best
+    rows = sql_store.all_items(conn, ikn)
+
+    # 1) Tam eşleşme: kalem slug'ı sorunun içinde geçiyor
+    exact = [r for r in rows if r["slug"] and r["slug"] in qs]
+    if exact:
+        return [max(exact, key=lambda r: len(r["slug"]))]
+
+    # 2) Kök eşleşmesi: soru kelimesi ile kalem kelimesi ortak kökte
+    #    ('KAMERALAR' ~ 'KAMERA': biri diğerinin öneki, min 4 harf)
+    q_tokens = [t for t in qs.split("_") if len(t) >= 4]
+    hits = []
+    for r in rows:
+        i_tokens = [t for t in r["slug"].split("_") if len(t) >= 4]
+        if any(qt.startswith(it) or it.startswith(qt)
+               for qt in q_tokens for it in i_tokens):
+            hits.append(r)
+    return hits
 
 
 def cmd_ask(args) -> int:
     conn = sql_store.get_conn()
-    item = _detect_item(args.q, conn, args.ikn)
-    print(f"[router] kalem: {item['name'] if item else 'tespit edilemedi'}"
-          f"{' (slug=' + item['slug'] + ')' if item else ''}")
+    items = _detect_items(args.q, conn, args.ikn)
+
+    # --- Çoğul mod: SQL dökümü, vektör yok ---
+    if len(items) > 1:
+        print(f"[router] {len(items)} kalem eşleşti — alım listesi dökümü:")
+        for r in items:
+            qty = (f"{r['quantity']} {r['unit'] or ''}".strip()
+                   if r["quantity"] is not None else "miktar belirtilmemiş")
+            print(f"  {r['name']}: {qty} [{r['source']}] — şartname: "
+                  f"{'VAR' if r['spec_available'] else 'YOK'}")
+        print("\nÖzellik detayı için tek kalem sorun "
+              "(örn. 'Tip-3 Kamera çözünürlüğü').")
+        conn.close()
+        return 0
+
+    # --- Tekil / eşleşmesiz mod ---
+    item = items[0] if items else None
     if item:
-        qty = f"{item['quantity']} {item['unit'] or ''}".strip() \
-            if item["quantity"] is not None else "miktar belirtilmemiş"
-        print(f"[SQL]    {item['name']}: {qty} "
-              f"(kaynak: {item['source']}, şartname: "
-              f"{'VAR' if item['spec_available'] else 'YOK'})")
+        qty = (f"{item['quantity']} {item['unit'] or ''}".strip()
+               if item["quantity"] is not None else "miktar belirtilmemiş")
+        print(f"[router] kalem: {item['name']} (slug={item['slug']})")
+        print(f"[SQL]    {item['name']}: {qty} (kaynak: {item['source']}, "
+              f"şartname: {'VAR' if item['spec_available'] else 'YOK'})")
+    else:
+        print("[router] Soru alım listesindeki bir kalemle eşleştirilemedi; "
+              "GENEL ARAMA yapılıyor.")
 
     import vector_store
-    hits = vector_store.query_chunks(
-        vector_store.get_collection(), args.q, ikn=args.ikn,
-        item_slug=item["slug"] if item else None, n=args.n)
+    from config import MAX_GOOD_DISTANCE
+    col = vector_store.get_collection()
+    slug = item["slug"] if item else None
+    hits = vector_store.query_chunks(col, args.q, ikn=args.ikn,
+                                     item_slug=slug, n=args.n)
+    fallback = False
+    weak = bool(hits) and hits[0]["distance"] > MAX_GOOD_DISTANCE
+    if (not hits or weak) and slug:
+        logger.warning("Filtreli arama %s; filtresiz yedeğe düşülüyor.",
+                       "boş" if not hits else "zayıf")
+        unf = vector_store.query_chunks(col, args.q, ikn=args.ikn,
+                                        item_slug=None, n=args.n)
+        if unf and (not hits or unf[0]["distance"] < hits[0]["distance"]):
+            hits, fallback = unf, True
+
+    if not hits:
+        print("\n[SONUÇ] Bu soruya dair içerik dokümanda BULUNAMADI.")
     for h in hits:
         m = h["metadata"]
         cite = f"md. {m['madde_path']}" if m["madde_path"] else m["section_title"]
-        print(f"\n[VEKTÖR] {m['title_path']}  (Kaynak: Teknik Şartname {cite},"
-              f" s.{m['page']}, dist={h['distance']})")
+        tags = []
+        if fallback:
+            tags.append("GENEL ARAMADAN")
+        if h["distance"] > MAX_GOOD_DISTANCE:
+            tags.append("DÜŞÜK GÜVEN")
+        tag = f" [{' · '.join(tags)}]" if tags else ""
+        print(f"\n[VEKTÖR]{tag} {m['title_path']}  (Kaynak: Teknik Şartname "
+              f"{cite}, s.{h['metadata']['page']}, dist={h['distance']})")
         print(h["text"][:400])
     conn.close()
     return 0

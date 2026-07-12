@@ -16,6 +16,7 @@ OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
 OPENAI_BASE_URL = os.getenv("OPENAI_BASE_URL", "")   # boşsa gerçek OpenAI
 VISION_MAX_TOKENS = int(os.getenv("VISION_MAX_TOKENS", "8192"))
 VISION_TIMEOUT = int(os.getenv("VISION_TIMEOUT", "120"))
+VISION_COOLDOWN = float(os.getenv("VISION_COOLDOWN", "15"))  # sn, vision çağrıları arası
 VISION_MODEL = os.getenv("VISION_MODEL", "gemini-3.1-flash-lite")
 CHEAP_MODEL = os.getenv("CHEAP_MODEL", "gemini-3.1-flash-lite")
 EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "gemini-embedding-001")
@@ -23,7 +24,8 @@ COLLECTION_NAME = "sartname_chunks_v2"
 
 RASTER_DPI = int(os.getenv("RASTER_DPI", "150"))
 MAX_CHUNK_CHARS = 1800
-EMBED_BATCH_SIZE = 64
+MAX_GOOD_DISTANCE = float(os.getenv("MAX_GOOD_DISTANCE", "0.35"))
+EMBED_BATCH_SIZE = int(os.getenv("EMBED_BATCH_SIZE", "64"))
 
 LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
 
