@@ -2,7 +2,7 @@
 # 4. ALIM LİSTESİ
 
 | Sıra No | İş Kalemi | Birim | Miktar |
-| :---: | :--- | :---: | :---: |
+| :--- | :--- | :--- | :--- |
 | **1** | Tip-1 Kamera | Adet | 370 |
 | **2** | Tip-2 Kamera | Adet | 1500 |
 | **3** | Tip-3 Kamera | Adet | 170 |
@@ -40,19 +40,33 @@
 # 5. GENEL HUSUSLAR
 
 5.1. Teklif veren tüm istekliler şartnamedeki tüm hususları kabul etmiş sayılacaklardır.
+
 5.2. Teklif verecek tüm isteklilerin garanti ve bakım kapsamında kendisine ait TSE hizmet yeri yeterlilik belgesine sahip ofisi bulunacaktır.
+
 5.3. Bu şartname ile tedarik edilen tüm ürünlerin kurulumu ve devreye alınması yüklenici sorumluluğunda olacaktır. Kurulum için gerekli her türlü malzeme, aparatlar, kablolar vb. gibi tüm ürünler yüklenici tarafından sağlanacaktır. Yüklenici bu hususlar için herhangi bir ek ücret talep etmeyecektir.
-5.4. İdare'nin Bağlı Hizmet Binalarının coğrafi konumlarından kaynaklı altyapı farklılıkları bulunmaktadır. İstekli; İhale öncesinde İdare'nin lokasyonlarında yapılacak işleri yerinde görmesi gerekmektedir. Bu husus için İdare ile irtibata geçip lokasyonları gezecek ve yapılacak işler için detaylı bilgiye sahip olacaktır. Yer görmesi yapıldıktan sonra İdare'den yer görme belgesi alınacak ve bu belgeyi ihale dosyasında sunulacaktır. Yer görme belgesi sunmayan İsteklilerin teklifi geçersiz sayılacaktır.
+
+5.4. İdare’nin Bağlı Hizmet Binalarının coğrafi konumlarından kaynaklı altyapı farklılıkları bulunmaktadır. İstekli; İhale öncesinde İdare’nin lokasyonlarında yapılacak işleri yerinde görmesi gerekmektedir. Bu husus için İdare ile irtibata geçip lokasyonları gezecek ve yapılacak işler için detaylı bilgiye sahip olacaktır. Yer görmesi yapıldıktan sonra İdare’den yer görme belgesi alınacak ve bu belgeyi ihale dosyasında sunulacaktır. Yer görme belgesi sunmayan İsteklilerin teklifi geçersiz sayılacaktır.
+
 5.5. İstekli; İhale bedelinin %20 (yüzdeyirmi) oranında iş bitirme belgesine sahip olacaktır. Son 5 (beş) yıl içinde Kamu sektörü veya özel sektörde yapılan tek sözleşmeye dayalı, Sunucu, Veri Depolama, Ağ Ürünleri, Kamera, Güvenlik ürünleri alımı vb. ayrı ayrı veya birlikte benzer iş olarak kabul edilecek ve bu belge teklif ile birlikte ihale dosyasında sunulacaktır.
+
 5.6. Teklif verecek tüm istekliler, Kameralar, Kamera Kayıt Sistemleri ve Kamera Ağ Sistemleri Ürünlerinin üretici firmasından alınmış; Teklif ettikleri ürünleri ve/veya yazılımları satmaya kurmaya ve teknik desteğini vermeye yetkili olduklarını gösteren yetki belgelerini teklifleri ile birlikte ihale dosyasında sunacaktır.
-5.7. Şartnamede yer alan isterler minimum özellikler olup İdare'nin onayı alınarak üst ürün/versiyon ürün ve/veya yazılım verilebilir.
+
+5.7. Şartnamede yer alan isterler minimum özellikler olup İdare’nin onayı alınarak üst ürün/versiyon ürün ve/veya yazılım verilebilir.
+
 5.8. Montaj, kurulum, bakım ve destek esnasında meydana gelen her türlü hasar Yüklenicinin sorumluluğundadır. Oluşan hasarlar ve zararlar Yüklenici tarafından giderilecektir.
+
 5.9. Şartname kapsamında tedarik edilen donanımların ve/veya yazılımların çalışması için gerekli bağlantı kabloları, aparatlar, montaj ekipmanları vb. ihtiyaç duyulacak donanımlar ve yazılımlar yüklenici tarafından sağlanacaktır.
+
 5.10. Yüklenici, Sözleşmede belirtilen talimatları yerine getirmekle sorumlu olup, Teknik Şartnamedeki talimatların tamamının uygulanması için herhangi bir ilave ücret talep etmeyecektir.
+
 5.11. Yüklenici, ihale kapsamındaki işlerin hangilerinin öncelikli olarak yapılacağını Kurum ile koordineli çalışacak, sonrasında Kurumun onayına sunacaktır.
+
 5.12. Teklif edilecek tüm yazılımlar; kurumda mevcut yazılım ve/veya donanımlarla tam uyumlu olacaktır. Herhangi bir uyumsuzluk olmayacaktır.
+
 5.13. Yüklenici, Sözleşme ve eklerini, sözleşme gereğince söz konusu işlerin yapılacağı muhtemel sahaları görüp incelemesi veya incelememesi, projenin yapımını teşkil eden şartlar hakkında herhangi bir yanlış anlama için mazeret teşkil etmeyecek ve bu sebepten dolayı herhangi bir hak talebinde bulunmayacaktır.
+
 5.14. Yüklenici, işin tamamlanması için gereken bütün teknik ve idari personel ile malzeme, teçhizat ve makineleri temin edecektir.
+
 5.15. Yüklenici, tesis içerisinde çalışan işçilerin görevlerini sessiz bir şekilde yapmalarını sağlamak için tedbirleri sağlayacak/sağlatacaktır.
 
 <!-- page:21 -->
@@ -71,15 +85,15 @@
 6.9.2.1. Görüntü sensörü 1/1.8" CMOS olmalıdır.
 6.9.2.2. Maksimum çözünürlük 2688 (H) x 1520 (V) olmalıdır.
 6.9.2.3. Kamera aşağıdaki kare hızlarını (frame rate) desteklemelidir:
-6.9.2.3.1. Ana Akış: 2688 x 1520 (1-25/30 fps) veya 1920 x 1080 (1-50/60 fps).
-6.9.2.3.2. Üçüncü Akış: 1080p (1-25/30 fps).
+6.9.2.3.1. Ana Akış: 2688 x 1520 (1–25/30 fps) veya 1920 x 1080 (1–50/60 fps).
+6.9.2.3.2. Üçüncü Akış: 1080p (1–25/30 fps).
 6.9.2.3.3. Toplamda 4 akış (stream) kapasitesine sahip olmalıdır.
 6.9.2.4. Minimum aydınlatma değerleri F1.8 diyaframda; Renkli modda 0.0007 lux, Siyah/Beyaz modda 0.0004 lux ve IR açıkken 0 lux olmalıdır.
 6.9.2.5. 60 metre IR mesafesi olmalıdır.
 6.9.2.6. Sinyal Gürültü Oranı (S/N Ratio) >56 dB olmalıdır.
 
 ### 6.9.3. Lens ve Dori Mesafeleri
-6.9.3.1. Lens tipi motorize vari-focal olmalı ve odak aralığı 2.7 mm-12 mm olmalıdır.
+6.9.3.1. Lens tipi motorize vari-focal olmalı ve odak aralığı 2.7 mm–12 mm olmalıdır.
 6.9.3.2. Maksimum diyafram açıklığı F1.8 olmalıdır.
 6.9.3.3. Görüş açısı (Field of View) geniş açıda 115° (H), 62° (V), 137° (D); dar açıda 47° (H), 27° (V), 54° (D) olmalıdır.
 6.9.3.4. DORI Mesafeleri (Geniş/Dar): Kamera, dar açıda (Tele) en az 130.8 m algılama (Detect) ve 13.1 m kimlik tanımlama (Identify) mesafesine sahip olmalıdır.
@@ -257,7 +271,7 @@
 7.2.14.5. Çalışma nem oranı %10–%93 (yoğuşmasız) aralığında olmalıdır.
 
 <!-- page:48 -->
-9.2.13. Teklif edilecek Tip-2 Kabin sipariş ve/veya imal edilmeden önce İdare'nin onayına sunulacaktır. İdare'nin onayına müteakip sipariş ve/veya imal edilecektir.
+9.2.13. Teklif edilecek Tip-2 Kabin sipariş ve/veya imal edilemeden önce İdare'nin onayına sunulacaktır. İdare'nin onayına müteakip sipariş ve/veya imal edilecektir.
 
 ## 9.3. Tip-3 Kabin
 
@@ -271,7 +285,7 @@
 9.3.8. Teklif edilecek Tip-3 Kabin içerisinde 1U, 16A sigortalı, 6'lı grup prizi olacaktır.
 9.3.9. Teklif edilecek Tip-3 Kabinin kilitlenebilir ön kapağı olacaktır.
 9.3.10. Teklif edilecek Tip-3 Kabinin kablo giriş ve/veya çıkışlarının tamamında kablo rakoru olacaktır. Böylelikle toz ve suya karşı direnç sağlanacaktır.
-9.3.11. Teklif edilecek Tip-3 Kabin sipariş ve/veya imal edilmeden önce İdare'nin onayına sunulacaktır. İdare'nin onayına müteakip sipariş ve/veya imal edilecektir.
+9.3.11. Teklif edilecek Tip-3 Kabin sipariş ve/veya imal edilemeden önce İdare'nin onayına sunulacaktır. İdare'nin onayına müteakip sipariş ve/veya imal edilecektir.
 
 ## 9.4. Tip-1 Kamera Direği
 
@@ -303,7 +317,7 @@
 
 ## 9.7. Hırsız Alarm Sistemleri
 
-9.7.1. Yüklenici İdare’nin belirleyeceği Bağlı Hizmet Binalarında aşağıdaki Alarm sistemlerinin kurulumunu yapacaktır; Kurulum gerekli tüm kablo vb. ekipmanlar yüklenici tarafından sağlanacaktır.
+9.7.1. Yüklenici İdare'nin belirleyeceği Bağlı Hizmet Binalarında aşağıdaki Alarm sistemlerinin kurulumunu yapacaktır; Kurulum gerekli tüm kablo vb. ekipmanlar yüklenici tarafından sağlanacaktır.
 9.7.1.1. En az 30 (otuz) adet; Alarm Paneli, GSM ve Ethernet Modülü
 9.7.1.2. En az 30 (otuz) adet; Tuş Takımı
 9.7.1.3. En az 30 (otuz) adet; Alarm Paneli Kablolu Siren
@@ -317,10 +331,10 @@
 
 ## 10.1. Genel İsterler
 
-10.1.1. Yapısal Kablolama için “Ek-1 Lokasyon” listesinde yer alan bağlı hizmet binalarının çevre güvenliğinin sağlanması için gerekli altyapının; kablolaması, kurulması ve devreye alınması yüklenici tarafından yapılacaktır.
-10.1.2. Bu şartname ile tedarik edilecek Tip-1 Kabin ve Tip-2 Kabin ile İdare’nin mevcut ana kabini arasında fiber optik kablolama yapılacaktır. Mevcut ana kabinine gelen fiber optik kabloların sonlandırılması için gerekli tüm ekipmanlar yüklenici tarafından sağlanacaktır. Yüklenici ayrıca ana kabine İdare’nin mevcut kesintisiz güç kaynağından uygun kesit ve metrajda enerji kablosu çekecektir.
-10.1.3. Yüklenici bağlı hizmet binalarında kablolama işlemine başlamadan İdare personeli ile birlikte keşif yapacaktır. Yapılan keşif sonrası belirlenen güzergahlar 2(iki) boyutlu olarak detaylı bir şekilde projelendirilerek İdare’nin onayına sunulacaktır. İdare’nin onayına müteakip başlanacaktır. Uygulama sırasında herhangi bir neden dolayı projelendirilen güzergahlarda değişiklik olması durumda; yapılması planlanan değişiklikler için İdare’nin onayı alınacaktır. Projelendirme dosyası her zaman güncel ve sahadaki son durumu gösterir halde olacaktır.
-10.1.4. Çekilecek tüm fiber optik ve bakır (Cat6) kabloların testleri yapılacaktır. Test raporları İdare’ye teslim edilecektir.
-10.1.5. Çekilecek tüm kablolar (elektrik, fiber optik, veri); teknik şartlar el verdiği sürece İdare’nin mevcut altyapısı kullanılarak çekilebilecektir. İdare’nin mevcut altyapısının olmaması ve/veya uygun olmaması durumunda yeni altyapı yüklenici tarafından tesis edilecektir. İdare’nin altyapısının kullanılması durumunda İdare’nin onayı alınacaktır. İdare’nin onayı olmadan mevcut altyapı kullanılamayacaktır.
+10.1.1. Yapısal Kablolama için "Ek-1 Lokasyon" listesinde yer alan bağlı hizmet binalarının çevre güvenliğinin sağlanması için gerekli altyapının; kablolaması, kurulması ve devreye alınması yüklenici tarafından yapılacaktır.
+10.1.2. Bu şartname ile tedarik edilecek Tip-1 Kabin ve Tip-2 Kabin ile İdare'nin mevcut ana kabini arasında fiber optik kablolama yapılacaktır. Mevcut ana kabinine gelen fiber optik kabloların sonlandırılması için gerekli tüm ekipmanlar yüklenici tarafından sağlanacaktır. Yüklenici ayrıca ana kabine İdare'nin mevcut kesintisiz güç kaynağından uygun kesit ve metrajda enerji kablosu çekecektir.
+10.1.3. Yüklenici bağlı hizmet binalarında kablolama işlemine başlamadan İdare personeli ile birlikte keşif yapacaktır. Yapılan keşif sonrası belirlenen güzergahlar 2(iki) boyutlu olarak detaylı bir şekilde projelendirilerek İdare'nin onayına sunulacaktır. İdare'nin onayına müteakip başlanacaktır. Uygulama sırasında herhangi bir neden dolayı projelendirilen güzergahlarda değişiklik olması durumda; yapılması planlanan değişiklikler için İdare'nin onayı alınacaktır. Projelendirme dosyası her zaman güncel ve sahadaki son durumu gösterir halde olacaktır.
+10.1.4. Çekilecek tüm fiber optik ve bakır (Cat6) kabloların testleri yapılacaktır. Test raporları İdare'ye teslim edilecektir.
+10.1.5. Çekilecek tüm kablolar (elektrik, fiber optik, veri); teknik şartlar el verdiği sürece İdare'nin mevcut altyapısı kullanılarak çekilebilecektir. İdare'nin mevcut altyapısının olmaması ve/veya uygun olmaması durumunda yeni altyapı yüklenici tarafından tesis edilecektir. İdare'nin altyapısının kullanılması durumunda İdare'nin onayı alınacaktır. İdare'nin onayı olmadan mevcut altyapı kullanılamayacaktır.
 
 ## 10.2. Kazı yapılması
