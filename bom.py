@@ -1,7 +1,7 @@
 """BOM (Bill of Materials / alım listesi) katmanı.
 
 Öncelik sırası — ucuzdan pahalıya, deterministikten olasılıksala:
-  1) Fiziksel cetvel dosyası verilmişse -> tablo parser (docx_ingest, v1'den).
+  1) Fiziksel cetvel dosyası verilmişse -> tablo parser (docx_ingest, gelecekte modül olarak eklenecek).
   2) Şartname Markdown'ında 'Birim/Miktar' başlıklı tablo varsa -> deterministik
      Markdown tablo parser'ı (SANAL CETVEL, LLM'siz).
   3) İkisi de yoksa -> ilk sayfalardan tek LLM çağrısıyla JSON çıkarma

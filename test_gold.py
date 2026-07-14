@@ -29,8 +29,8 @@ def main() -> int:
     config.ensure_dirs()
     ap = argparse.ArgumentParser()
     ap.add_argument("--pdf", required=True)
-    ap.add_argument("--fixture", default="fixture_mugla.md")
-    ap.add_argument("--out", default="gold_ocr_output.md")
+    ap.add_argument("--fixture", default="data/md/fixture_mugla.md")
+    ap.add_argument("--out", default="data/md/gold_ocr_output.md")
     args = ap.parse_args()
 
     fixture = Path(args.fixture).read_text(encoding="utf-8")
