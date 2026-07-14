@@ -13,6 +13,7 @@
 import argparse
 import logging
 import sys
+sys.stdout.reconfigure(encoding='utf-8')
 from pathlib import Path
 
 import config
@@ -81,6 +82,7 @@ def cmd_ingest(args) -> int:
     sections = level2_sections(md)
     links = link_all(sections, items, use_llm=not args.no_llm_link)
     links.update(link_deep(sections_at_level(md, 3), items, links))
+    links.update(link_deep(sections_at_level(md, 1), items, links))
     apply_links(chunks, links)
 
     # 4) Kalıcılaştırma
@@ -99,12 +101,15 @@ def cmd_ingest(args) -> int:
     # 5) Rapor
     n_child = sum(1 for c in chunks if c.metadata["level"] == "child")
     n_linked = sum(1 for c in chunks if c.metadata["linked"])
+    l2_paths = {s["madde_path"] for s in sections}
+    n_l2 = sum(1 for p in links if p in l2_paths)
     print("\n================= INGEST RAPORU =================")
     print(f"İKN / doc_id         : {ikn} / {doc_id}")
     print(f"BOM                  : {len(items)} kalem "
           f"(kaynak: {items[0].source if items else '-'})")
     print(f"Chunk                : {n_child} child + {len(chunks)-n_child} parent")
-    print(f"Bölüm eşleşmesi      : {len(links)}/{len(sections)} seviye-2 bölüm")
+    print(f"Bölüm eşleşmesi      : {n_l2}/{len(sections)} seviye-2 "
+          f"(+{len(links) - n_l2} derin tur)")
     print(f"Etiketlenen chunk    : {n_linked}/{len(chunks)}")
     print(f"spec_available       : {len(linked_slugs)} kalem")
     # Yetim raporu
@@ -114,9 +119,9 @@ def cmd_ingest(args) -> int:
                if not r["spec_available"]]
     print(f"--- YETİM RAPORU " + "-" * 32)
     print(f"Kaleme bağlanamayan bölüm ({len(orphan_secs)}): "
-          f"{', '.join(orphan_secs) or '-'}")
+          f"{' | '.join(orphan_secs) or '-'}")
     print(f"Şartnamesi bulunamayan kalem ({len(no_spec)}): "
-          f"{', '.join(no_spec) or '-'}")
+          f"{' | '.join(no_spec) or '-'}")
     if args.dry_run and chunks:
         sample = next(c for c in chunks
                       if c.metadata["level"] == "child" and c.metadata["linked"])
@@ -129,28 +134,70 @@ def cmd_ingest(args) -> int:
     return 0
 
 
+def _tok_match(a: str, b: str) -> bool:
+    """Türkçe ek varyasyonu toleransı: ortak önek >= 4 (KAMERA~KAMERALAR)."""
+    n = 0
+    for x, y in zip(a, b):
+        if x != y:
+            break
+        n += 1
+    return n >= 4
+
+
 def _detect_items(question: str, conn, ikn: str) -> list:
-    """Üç katman: (1) tam slug eşleşmesi -> en spesifik tek kalem,
-    (2) kelime kökü eşleşmesi -> çok kalem, (3) boş liste."""
+    """(1) tam slug eşleşmesi -> tek kalem, (2) token kapsama -> çok kalem.
+    Kapsama kuralı: kalemin TÜM anlamlı tokenları soruda karşılanmalı
+    YA DA en az 2 tokeni karşılanmalı. Tek jenerik kelime ('sistemi')
+    eşleşme tetikleyemez."""
     qs = slugify(question)
     rows = sql_store.all_items(conn, ikn)
 
-    # 1) Tam eşleşme: kalem slug'ı sorunun içinde geçiyor
     exact = [r for r in rows if r["slug"] and r["slug"] in qs]
     if exact:
         return [max(exact, key=lambda r: len(r["slug"]))]
 
-    # 2) Kök eşleşmesi: soru kelimesi ile kalem kelimesi ortak kökte
-    #    ('KAMERALAR' ~ 'KAMERA': biri diğerinin öneki, min 4 harf)
     q_tokens = [t for t in qs.split("_") if len(t) >= 4]
     hits = []
     for r in rows:
         i_tokens = [t for t in r["slug"].split("_") if len(t) >= 4]
-        if any(qt.startswith(it) or it.startswith(qt)
-               for qt in q_tokens for it in i_tokens):
+        if not i_tokens:
+            continue
+        covered = sum(1 for it in i_tokens
+                      if any(_tok_match(it, qt) for qt in q_tokens))
+        if covered == len(i_tokens) or covered >= 2:
             hits.append(r)
     return hits
 
+def answer_question(ikn: str, q: str, n: int = 3) -> dict:
+    """UI'dan bağımsız hibrit cevap: {mode, items, hits, fallback, router_note}."""
+    from config import MAX_GOOD_DISTANCE
+    import vector_store
+    conn = sql_store.get_conn()
+    items = _detect_items(q, conn, ikn)
+    out = {"mode": "", "items": [dict(r) for r in items],
+           "hits": [], "fallback": False, "router_note": ""}
+
+    if len(items) > 1:
+        out["mode"] = "multi"
+        conn.close()
+        return out
+
+    out["mode"] = "single"
+    item = items[0] if items else None
+    if not item:
+        out["router_note"] = ("Soru alım listesindeki bir kalemle "
+                              "eşleştirilemedi; genel arama yapıldı.")
+    col = vector_store.get_collection()
+    slug = item["slug"] if item else None
+    hits = vector_store.query_chunks(col, q, ikn=ikn, item_slug=slug, n=n)
+    weak = bool(hits) and hits[0]["distance"] > MAX_GOOD_DISTANCE
+    if (not hits or weak) and slug:
+        unf = vector_store.query_chunks(col, q, ikn=ikn, item_slug=None, n=n)
+        if unf and (not hits or unf[0]["distance"] < hits[0]["distance"]):
+            hits, out["fallback"] = unf, True
+    out["hits"] = hits
+    conn.close()
+    return out
 
 def cmd_ask(args) -> int:
     conn = sql_store.get_conn()
@@ -210,7 +257,8 @@ def cmd_ask(args) -> int:
         tag = f" [{' · '.join(tags)}]" if tags else ""
         print(f"\n[VEKTÖR]{tag} {m['title_path']}  (Kaynak: Teknik Şartname "
               f"{cite}, s.{h['metadata']['page']}, dist={h['distance']})")
-        print(h["text"][:400])
+        # print(h["text"][:400])
+        print(h["text"])
     conn.close()
     return 0
 
