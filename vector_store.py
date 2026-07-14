@@ -25,7 +25,7 @@ def get_collection():
         metadata={"hnsw:space": "cosine"})
 
 
-def upsert_chunks(collection, chunks, cooldown: float = 60.0) -> int:
+def upsert_chunks(collection, chunks, cooldown: float = 1.0) -> int:
     existing = set(collection.get(
         ids=[c.chunk_id for c in chunks], include=[])["ids"])
     todo = [c for c in chunks if c.chunk_id not in existing]
