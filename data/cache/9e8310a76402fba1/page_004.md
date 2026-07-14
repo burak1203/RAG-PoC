@@ -6,9 +6,9 @@
 
 5.3. Bu şartname ile tedarik edilen tüm ürünlerin kurulumu ve devreye alınması yüklenici sorumluluğunda olacaktır. Kurulum için gerekli her türlü malzeme, aparatlar, kablolar vb. gibi tüm ürünler yüklenici tarafından sağlanacaktır. Yüklenici bu hususlar için herhangi bir ek ücret talep etmeyecektir.
 
-5.4. İdare’nin Bağlı Hizmet Binalarının coğrafi konumlarından kaynaklı altyapı farklılıkları bulunmaktadır. İstekli; İhale öncesinde İdare’nin lokasyonlarında yapılacak işleri yerinde görmesi gerekmektedir. Bu husus için İdare ile irtibata geçip lokasyonları gezecek ve yapılacak işler için detaylı bilgiye sahip olacaktır. Yer görmesi yapıldıktan sonra İdare’den yer görme belgesi alınacak ve bu belgeyi ihale dosyasında sunulacaktır. Yer görme belgesi sunmayan İsteklilerin teklifi geçersiz sayılacaktır.
+5.4. İdare’nin Bağlı Hizmet Binalarının coğrafi konumlarından kaynaklı altyapı farklılıkları bulunmaktadır. İstekli; İhale öncesinde İdare’nin lokasyonlarında yapılacak işleri yerinde görmesi gerekmektedir. Bu husus için idare ile irtibata geçip lokasyonları gezecek ve yapılacak işler için detaylı bilgiye sahip olacaktır. Yer görmesi yapıldıktan sonra İdare’den yer görme belgesi alınacak ve bu belgeyi ihale dosyasında sunulacaktır. Yer görme belgesi sunmayan İsteklilerin teklifi geçersiz sayılacaktır.
 
-5.5. İstekli; İhale bedelinin %20 (yüzdeyirmi) oranında iş bitirme belgesine sahip olacaktır. Son 5 (beş) yıl içinde Kamu sektörü veya özel sektörde yapılan tek sözleşmeye dayalı, Sunucu, Veri Depolama, Ağ Ürünleri, Kamera, Güvenlik ürünleri alımı vb. ayrı ayrı veya birlikte benzer iş olarak kabul edilecek ve bu belge teklif ile birlikte ihale dosyasında sunulacaktır.
+5.5. İstekli; ihale bedelinin %20 (yüzdeyirmi) oranında iş bitirme belgesine sahip olacaktır. Son 5 (beş) yıl içinde Kamu sektörü veya özel sektörde yapılan tek sözleşmeye dayalı, Sunucu, Veri Depolama, Ağ Ürünleri, Kamera, Güvenlik ürünleri alımı vb. aynı ayrı veya birlikte benzer iş olarak kabul edilecek ve bu belge teklifle birlikte ihale dosyasında sunulacaktır.
 
 5.6. Teklif verecek tüm istekliler, Kameralar, Kamera Kayıt Sistemleri ve Kamera Ağ Sistemleri Ürünlerinin üretici firmasından alınmış; Teklif ettikleri ürünleri ve/veya yazılımları satmaya kurmaya ve teknik desteğini vermeye yetkili olduklarını gösteren yetki belgelerini teklifleri ile birlikte ihale dosyasında sunacaktır.
 
@@ -24,8 +24,8 @@
 
 5.12. Teklif edilecek tüm yazılımlar; kurumda mevcut yazılım ve/veya donanımlarla tam uyumlu olacaktır. Herhangi bir uyumsuzluk olmayacaktır.
 
-5.13. Yüklenici, Sözleşme ve eklerini, sözleşme gereğince söz konusu işlerin yapılacağı muhtemel sahaları görüp incelemesi veya incelememesi, projenin yapımını teşkil eden şartlar hakkında herhangi bir yanlış anlama için mazeret teşkil etmeyecek ve bu sebepten dolayı herhangi bir hak talebinde bulunmayacaktır.
+5.13. Yüklenici, Sözleşme ve eklerinde, sözleşme gereği sunulacak tüm dosya işlerin yapılacağı tüm sahaları görüp incelemesi veya inceletmesi, projenin yapımını teşkil edecek şartlar hakkında herhangi bir yanlış anlama veya mazaret teşkil etmeyecek ve bu hususlardan dolayı herhangi bir hak talebinde bulunamayacaktır.
 
-5.14. Yüklenici, işin tamamlanması için gereken bütün teknik ve idari personel ile malzeme, teçhizat ve makineleri temin edecektir.
+5.14. Yüklenici, tüm çalışanlarının işlerini gereken bütün teknik ve idari personel ile mükemmel bir şekilde ve mükemmel bir şekilde gerçekleştirecektir.
 
-5.15. Yüklenici, tesis içerisinde çalışan işçilerin görevlerini sessiz bir şekilde yapmalarını sağlamak için tedbirleri sağlayacak/sağlatacaktır.
+5.15. Yüklenici, işin yapılacağı sahalarda görevli güvenlik personelini sessiz bir şekilde yapmaları için gerekli tedbirleri sağlayacak/sağlatacaktır.
