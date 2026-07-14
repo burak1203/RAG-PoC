@@ -128,7 +128,12 @@ def bom_from_llm(markdown_head: str) -> List[BomItem]:
 
 # ------------------------------------------------ 1) Fiziksel cetvel yolu
 def bom_from_cetvel_docx(path: str) -> List[BomItem]:
-    from docx_ingest import parse_teklif_cetveli  # v1 modülü, aynen taşındı
+    try:
+        from docx_ingest import parse_teklif_cetveli
+    except ImportError:
+        logger.warning("docx_ingest modülü yok; cetvel dosyası atlandı, "
+                       "sanal cetvele düşülüyor.")
+        return []
     parsed, _ = parse_teklif_cetveli(path)
     items = [BomItem(name=it.item_name, slug=slugify(it.item_name),
                      unit=it.unit, quantity=it.quantity,
