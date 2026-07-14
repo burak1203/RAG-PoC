@@ -61,6 +61,8 @@ class Chunk:
     metadata: dict
 
 def _parse_heading(line: str, cur_page: int):
+    """(Node, kalan_metin) döner; başlık değilse (None, None).
+    kalan_metin: 'NUM. Kısa Ad: içerik...' deseninde içerik kısmı."""
     m = _HEADING.match(line)
     if m:
         hashes, rest = m.group(1), m.group(2)
@@ -70,21 +72,29 @@ def _parse_heading(line: str, cur_page: int):
             level = num.count(".") + 1
         else:
             num, title, level = "", rest.strip(), len(hashes)
-        return Node(madde_path=num, title=title, level=level, page_start=cur_page)
+        return Node(madde_path=num, title=title, level=level,
+                    page_start=cur_page), None
 
-    # '#'sız başlık kurtarma: vision kalın basılmamış başlığa '#' koymayabilir.
-    # Yapısal sinyaller: 1-3 segmentli numara + kısa metin + cümle değil.
     nm = _NUM_PREFIX.match(line.strip())
     if nm and nm.group(2):
-        num, title = nm.group(1), nm.group(2).strip()
+        num, rest = nm.group(1), nm.group(2).strip()
         segments = num.count(".") + 1
-        if (segments <= 3 and len(title) <= _MAX_RESCUE_TITLE
-                and not title.endswith(".")
-                and len(title.split()) <= 6):
-            logger.debug("başlık kurtarıldı ('#'sız): %s. %s", num, title)
-            return Node(madde_path=num, title=title, level=segments,
-                        page_start=cur_page)
-    return None
+        if segments <= 3:
+            # Desen A: '#'sız kısa başlık (tamamı başlık)
+            if (len(rest) <= _MAX_RESCUE_TITLE and not rest.endswith(".")
+                    and len(rest.split()) <= 6):
+                logger.debug("başlık kurtarıldı ('#'sız): %s. %s", num, rest)
+                return Node(madde_path=num, title=rest, level=segments,
+                            page_start=cur_page), None
+            # Desen B: 'NUM. Kısa Ad: içerik' (başlık+içerik melezi)
+            head, sep, tail = rest.partition(":")
+            head = head.strip()
+            if (sep and tail.strip() and len(head) <= _MAX_RESCUE_TITLE
+                    and len(head.split()) <= 6):
+                logger.debug("başlık kurtarıldı (iki nokta): %s. %s", num, head)
+                return Node(madde_path=num, title=head, level=segments,
+                            page_start=cur_page), tail.strip()
+    return None, None
 
 
 def build_tree(markdown: str) -> Node:
@@ -97,13 +107,15 @@ def build_tree(markdown: str) -> Node:
         if pm:
             page = int(pm.group(1))
             continue
-        node = _parse_heading(line, page)
+        node, remainder = _parse_heading(line, page)
         if node:
             while stack and stack[-1].level >= node.level:
                 stack.pop()
             node.parent = stack[-1] if stack else root
             node.parent.children.append(node)
             stack.append(node)
+            if remainder:
+                node.own_lines.append(remainder)
         else:
             if line.strip():
                 stack[-1].own_lines.append(line.strip())
@@ -190,6 +202,18 @@ def make_chunks(markdown: str, ikn: str, doc_id: str) -> List[Chunk]:
     n_child = sum(1 for c in chunks if c.metadata["level"] == "child")
     logger.info("Splitter: %d child + %d parent chunk",
                 n_child, len(chunks) - n_child)
+    # ID çakışma sigortası: aynı madde numarası dokümanda iki kez
+    # başlık olmuşsa (vision tekrarı / gerçek çift numara) ID'ler çakışır.
+    # Sessiz ezme yerine benzersizleştir ve logla.
+    seen: dict = {}
+    for c in chunks:
+        if c.chunk_id in seen:
+            seen[c.chunk_id] += 1
+            logger.warning("Çift chunk_id: %s (madde numarası tekrarı?) "
+                           "-> ~%d eki verildi", c.chunk_id, seen[c.chunk_id])
+            c.chunk_id += f"~{seen[c.chunk_id]}"
+        else:
+            seen[c.chunk_id] = 0
     return chunks
 
 
