@@ -42,8 +42,10 @@ if q:
     with st.spinner("Aranıyor..."):
         res = answer_question(ikn, q)
 
-    if res["mode"] == "multi":
-        st.subheader(f"{len(res['items'])} kalem eşleşti")
+    if res["mode"] in ("multi", "general_list"):
+        başlık = ("Alım listesi" if res["mode"] == "general_list"
+                  else f"{len(res['items'])} kalem eşleşti")
+        st.subheader(f"{başlık} ({len(res['items'])} kalem)")
         for r in res["items"]:
             qty = f"{r['quantity']} {r['unit'] or ''}".strip() \
                 if r["quantity"] is not None else "miktar belirtilmemiş"
@@ -64,6 +66,9 @@ if q:
             st.warning("Kalem filtresi sonuçsuz kaldı; genel aramadan bulundu.")
         if not res["hits"]:
             st.error("Bu soruya dair içerik dokümanda BULUNAMADI.")
+        elif res.get("low_confidence"):
+            st.error("Bu soruya GÜVENİLİR cevap bulunamadı. En yakın "
+                     "içerikler düşük güvenle aşağıda gösteriliyor.")
         for h in res["hits"]:
             m = h["metadata"]
             cite = f"md. {m['madde_path']}" if m["madde_path"] \

@@ -124,7 +124,7 @@ def extract_pdf_to_markdown(pdf_path: str, pages: Optional[List[int]] = None) ->
         elif has_text:
             out = subprocess.run(
                 ["pdftotext", "-layout", "-f", str(page), "-l", str(page),
-                 pdf_path, "-"], capture_output=True, text=True, check=True)
+                 pdf_path, "-"], capture_output=True, text=True, check=True, encoding='utf-8', errors="replace")
             md = out.stdout
             md_file.write_text(md, encoding="utf-8")
         else:
