@@ -12,7 +12,7 @@ from typing import Dict, List
 
 from bom import BomItem
 from config import CHEAP_MODEL
-from splitter import slugify
+from splitter import slugify, tok_match
 
 logger = logging.getLogger(__name__)
 
@@ -70,11 +70,21 @@ def llm_link(unmatched_sections: List[dict],
     out: Dict[str, str] = {}
     valid_secs = {s["madde_path"] for s in unmatched_sections}
     valid_items = {it.slug for it in items}
+    sec_titles = {s["madde_path"]: s["title"] for s in unmatched_sections}
     try:
         for link in json.loads(resp.choices[0].message.content).get("links", []):
             sid, iid = link.get("section_id"), link.get("item_id")
-            if sid in valid_secs and iid in valid_items:  # halüsinasyon filtresi
-                out[sid] = iid
+            if sid not in valid_secs or iid not in valid_items:
+                continue  # halüsinasyon filtresi: listede olmayan ID
+            # anlamsal taşma filtresi: bölüm başlığı ile kalem adı arasında
+            # en az bir ortak token (4+ karakter önek eşleşmesi) şart.
+            s_toks = [t for t in _norm(sec_titles[sid]).split("_") if len(t) >= 4]
+            i_toks = [t for t in iid.split("_") if len(t) >= 4]
+            if not any(tok_match(st, it) for st in s_toks for it in i_toks):
+                logger.warning("Linking (LLM hakem): '%s' -> '%s' eşleşmesi "
+                               "ortak token yok diye REDDEDİLDİ", sid, iid)
+                continue
+            out[sid] = iid
     except (json.JSONDecodeError, AttributeError) as e:
         logger.error("Linking LLM çıktısı parse edilemedi: %s", e)
     logger.info("Linking (LLM hakem): +%d bölüm eşleşti", len(out))
