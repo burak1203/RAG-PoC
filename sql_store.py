@@ -80,3 +80,7 @@ def get_item(conn, ikn: str, slug: str) -> Optional[sqlite3.Row]:
 def all_items(conn, ikn: str) -> List[sqlite3.Row]:
     return conn.execute(
         "SELECT * FROM bom_items WHERE ikn=? ORDER BY sira_no", (ikn,)).fetchall()
+
+def reset_spec_available(conn, ikn: str) -> None:
+    conn.execute("UPDATE bom_items SET spec_available=0 WHERE ikn=?", (ikn,))
+    conn.commit()

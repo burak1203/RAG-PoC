@@ -20,7 +20,7 @@ import config
 import sql_store
 from bom import get_bom
 from linking import apply_links, link_all, link_deep
-from splitter import level2_sections, make_chunks, slugify
+from splitter import level2_sections, make_chunks, slugify, tok_match
 
 logger = logging.getLogger("pipeline")
 
@@ -90,6 +90,7 @@ def cmd_ingest(args) -> int:
     sql_store.upsert_document(conn, f"{ikn}::{doc_id}", ikn, "sartname", source)
     sql_store.upsert_bom(conn, ikn, items)
     linked_slugs = sorted(set(links.values()))
+    sql_store.reset_spec_available(conn, ikn)   # bayrak bu koşunun gerçeğini yansıtsın
     sql_store.mark_spec_available(conn, ikn, linked_slugs)
 
     if args.dry_run:
@@ -123,26 +124,28 @@ def cmd_ingest(args) -> int:
     print(f"Şartnamesi bulunamayan kalem ({len(no_spec)}): "
           f"{' | '.join(no_spec) or '-'}")
     if args.dry_run and chunks:
-        sample = next(c for c in chunks
-                      if c.metadata["level"] == "child" and c.metadata["linked"])
-        print("--- örnek chunk " + "-" * 33)
-        print(sample.text[:450])
-        print("--- metadata:", {k: sample.metadata[k] for k in
-                                ("madde_path", "item_slug", "page", "title_path")})
-    print("=================================================\n")
+        sample = next((c for c in chunks
+                       if c.metadata["level"] == "child" and c.metadata["linked"]),
+                      None)
+        if sample:
+            print("--- örnek chunk " + "-" * 33)
+            print(sample.text[:450])
+            print("--- metadata:", {k: sample.metadata[k] for k in
+                                    ("madde_path", "item_slug", "page", "title_path")})
+        else:
+            print("--- örnek chunk yok (hiçbir chunk kaleme bağlanamadı)")
     conn.close()
     return 0
 
+_LIST_INTENT_TOKENS = {
+    # alan-bağımsız ihale dili: ürün adı değil, "liste isteme" kalıpları
+    "ALINACAK", "ALINIYOR", "ALIM", "KALEM", "KALEMLER",
+    "KAPSAM", "KAPSAMINDA", "LISTE", "LISTESI", "NELER",
+}
 
-def _tok_match(a: str, b: str) -> bool:
-    """Türkçe ek varyasyonu toleransı: ortak önek >= 4 (KAMERA~KAMERALAR)."""
-    n = 0
-    for x, y in zip(a, b):
-        if x != y:
-            break
-        n += 1
-    return n >= 4
-
+def _is_list_intent(question: str) -> bool:
+    q_tokens = set(slugify(question).split("_"))
+    return bool(q_tokens & _LIST_INTENT_TOKENS)
 
 def _detect_items(question: str, conn, ikn: str) -> list:
     """(1) tam slug eşleşmesi -> tek kalem, (2) token kapsama -> çok kalem.
@@ -163,7 +166,7 @@ def _detect_items(question: str, conn, ikn: str) -> list:
         if not i_tokens:
             continue
         covered = sum(1 for it in i_tokens
-                      if any(_tok_match(it, qt) for qt in q_tokens))
+                      if any(tok_match(it, qt) for qt in q_tokens))
         if covered == len(i_tokens) or covered >= 2:
             hits.append(r)
     return hits
@@ -176,6 +179,12 @@ def answer_question(ikn: str, q: str, n: int = 3) -> dict:
     items = _detect_items(q, conn, ikn)
     out = {"mode": "", "items": [dict(r) for r in items],
            "hits": [], "fallback": False, "router_note": ""}
+    
+    if not items and _is_list_intent(q):
+        out["mode"] = "general_list"
+        out["items"] = [dict(r) for r in sql_store.all_items(conn, ikn)]
+        conn.close()
+        return out
 
     if len(items) > 1:
         out["mode"] = "multi"
@@ -195,6 +204,7 @@ def answer_question(ikn: str, q: str, n: int = 3) -> dict:
         unf = vector_store.query_chunks(col, q, ikn=ikn, item_slug=None, n=n)
         if unf and (not hits or unf[0]["distance"] < hits[0]["distance"]):
             hits, out["fallback"] = unf, True
+    out["low_confidence"] = bool(hits) and hits[0]["distance"] > MAX_GOOD_DISTANCE
     out["hits"] = hits
     conn.close()
     return out
@@ -202,6 +212,17 @@ def answer_question(ikn: str, q: str, n: int = 3) -> dict:
 def cmd_ask(args) -> int:
     conn = sql_store.get_conn()
     items = _detect_items(args.q, conn, args.ikn)
+
+    if not items and _is_list_intent(args.q):
+        rows = sql_store.all_items(conn, args.ikn)
+        print(f"[router] genel liste niyeti — alım listesi dökümü ({len(rows)} kalem):")
+        for r in rows:
+            qty = (f"{r['quantity']} {r['unit'] or ''}".strip()
+                   if r["quantity"] is not None else "miktar belirtilmemiş")
+            print(f"  {r['name']}: {qty} [{r['source']}] — şartname: "
+                  f"{'VAR' if r['spec_available'] else 'YOK'}")
+        conn.close()
+        return 0
 
     # --- Çoğul mod: SQL dökümü, vektör yok ---
     if len(items) > 1:
@@ -246,6 +267,9 @@ def cmd_ask(args) -> int:
 
     if not hits:
         print("\n[SONUÇ] Bu soruya dair içerik dokümanda BULUNAMADI.")
+    if hits and hits[0]["distance"] > MAX_GOOD_DISTANCE:
+        print("\n[SONUÇ] Bu soruya GÜVENİLİR cevap bulunamadı. "
+              "En yakın içerikler düşük güvenle aşağıda listelenmiştir:")
     for h in hits:
         m = h["metadata"]
         cite = f"md. {m['madde_path']}" if m["madde_path"] else m["section_title"]
