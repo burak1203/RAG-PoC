@@ -25,6 +25,7 @@ _PAGE_MARK = re.compile(r"<!--\s*page:(\d+)\s*-->")
 _HEADING = re.compile(r"^(#{1,6})\s*(.+?)\s*$")
 _NUM_PREFIX = re.compile(r"^(\d+(?:\.\d+)*)\.?\s*(.*)$")
 _MAX_RESCUE_TITLE = 60   # kurtarılan başlık için azami uzunluk
+_NUM_DOT = re.compile(r"^(\d+(?:\.\d+)*)\.\s+(.*)$")   # kurtarma: nokta ZORUNLU
 
 _TR = str.maketrans("çğıöşüÇĞİÖŞÜ", "cgiosuCGIOSU")
 
@@ -35,6 +36,14 @@ def slugify(name: str) -> str:
     s = re.sub(r"[^A-Za-z0-9]+", "_", s).strip("_").upper()
     return s[:60] or "BILINMEYEN"
 
+def tok_match(a: str, b: str) -> bool:
+    """Türkçe ek toleransı: ortak önek >= 4 (KAMERA~KAMERALAR)."""
+    n = 0
+    for x, y in zip(a, b):
+        if x != y:
+            break
+        n += 1
+    return n >= 4
 
 @dataclass
 class Node:
@@ -67,15 +76,23 @@ def _parse_heading(line: str, cur_page: int):
     if m:
         hashes, rest = m.group(1), m.group(2)
         nm = _NUM_PREFIX.match(rest)
+        
         if nm and nm.group(2):
             num, title = nm.group(1), nm.group(2).strip()
             level = num.count(".") + 1
+        elif nm:
+            # başlık satırı SADECE numara ("### 7.2.1.1."): vision'ın
+            # paragrafı başlık sanması. madde_path'i KORU ki linking
+            # yayılımı ve citation kopmasın; title olarak numarayı kullan.
+            num = nm.group(1)
+            title, level = num, num.count(".") + 1
         else:
             num, title, level = "", rest.strip(), len(hashes)
+            
         return Node(madde_path=num, title=title, level=level,
                     page_start=cur_page), None
 
-    nm = _NUM_PREFIX.match(line.strip())
+    nm = _NUM_DOT.match(line.strip())
     if nm and nm.group(2):
         num, rest = nm.group(1), nm.group(2).strip()
         segments = num.count(".") + 1
@@ -89,7 +106,8 @@ def _parse_heading(line: str, cur_page: int):
             # Desen B: 'NUM. Kısa Ad: içerik' (başlık+içerik melezi)
             head, sep, tail = rest.partition(":")
             head = head.strip()
-            if (sep and tail.strip() and len(head) <= _MAX_RESCUE_TITLE
+            if (sep and head and tail.strip()               # <- head boş olamaz
+                    and len(head) <= _MAX_RESCUE_TITLE
                     and len(head.split()) <= 6):
                 logger.debug("başlık kurtarıldı (iki nokta): %s. %s", num, head)
                 return Node(madde_path=num, title=head, level=segments,
