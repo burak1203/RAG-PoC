@@ -25,7 +25,7 @@ def get_collection():
         metadata={"hnsw:space": "cosine"})
 
 
-def upsert_chunks(collection, chunks, cooldown: float = 1.0) -> int:
+def upsert_chunks(collection, chunks, cooldown: float = 1.0, progress_cb=None) -> int:
     existing = set(collection.get(
         ids=[c.chunk_id for c in chunks], include=[])["ids"])
     todo = [c for c in chunks if c.chunk_id not in existing]
@@ -38,7 +38,7 @@ def upsert_chunks(collection, chunks, cooldown: float = 1.0) -> int:
             ids=[c.chunk_id for c in refresh],
             metadatas=[c.metadata for c in refresh])
         logger.info("Vektör: %d mevcut chunk'ın metadata'sı tazelendi", len(refresh))
-
+    
     total = 0
     for i in range(0, len(todo), EMBED_BATCH_SIZE):
         batch = todo[i:i + EMBED_BATCH_SIZE]
@@ -47,6 +47,8 @@ def upsert_chunks(collection, chunks, cooldown: float = 1.0) -> int:
             documents=[c.text for c in batch],
             metadatas=[c.metadata for c in batch])
         total += len(batch)
+        if progress_cb:
+            progress_cb("embed", total, len(todo), "")
         logger.info("Vektör upsert: %d/%d", total, len(todo))
         if i + EMBED_BATCH_SIZE < len(todo):
             time.sleep(cooldown)
