@@ -29,12 +29,15 @@ logger = logging.getLogger(__name__)
 
 VISION_PROMPT = """Bu görüntü, taranmış bir Türkçe kamu ihalesi teknik şartname sayfasıdır.
 Sayfayı yapısal Markdown'a çevir. KURALLAR (katı):
-1. Madde numaralarını (örn. 6.9.3.4.) karakteri karakterine AYNEN koru. Asla yeniden numaralandırma, atlama veya düzeltme yapma.
+1. Madde numaralarını görüntüde YAZDIĞI GİBİ karakteri karakterine kopyala.
+   YANLIŞ örnek: görüntüde '6.6. Tip-5 Kamera' yazarken '# 6. Tip-5 Kamera' yazmak.
+   DOĞRU: '## 6.6. Tip-5 Kamera'. Segment sayısını asla azaltma veya artırma.
+   Numara ile başlık seviyesi çelişse bile numarayı DEĞİŞTİRME; '#' sayısını numaraya uydur.
 2. Kalın/koyu bölüm başlıklarını Markdown başlığı yap; '#' sayısı = numaradaki seviye sayısı:
    '6. KAMERALAR' -> '# 6. KAMERALAR'
    '6.9. Tip-8 Kamera' -> '## 6.9. Tip-8 Kamera'
    '6.9.3. Lens ve Dori Mesafeleri' -> '### 6.9.3. Lens ve Dori Mesafeleri'
-3. Numaralı gereksinim paragrafları (örn. '6.9.2.5. 60 metre IR mesafesi olmalıdır.') başlık DEĞİLDİR; numarasıyla birlikte düz satır olarak yaz.
+3. Numaralı gereksinim paragrafları (örn. '6.9.2.5. 60 metre IR mesafesi olmalıdır.') başlık DEĞİLDİR; numarasıyla birlikte düz satır olarak yaz. İçerik numaralarını (örn. 6.6.1.1.) KESİNLİKLE kısaltma.
 4. Tabloları Markdown tablosu olarak yaz; hücre değerlerini aynen koru.
 5. Sayfa üstbilgisi, altbilgisi, sayfa numarası, kurum logosu, filigran, kaşe ve ıslak imzaları TAMAMEN YOK SAY.
 6. Okunamayan karakter için [?] yaz; asla tahmin ederek kelime uydurma.
@@ -105,7 +108,8 @@ def _vision_page_to_md(image_path: Path) -> str:
     return md.replace("```markdown", "").replace("```", "").strip()
 
 
-def extract_pdf_to_markdown(pdf_path: str, pages: Optional[List[int]] = None) -> str:
+def extract_pdf_to_markdown(pdf_path: str, pages: Optional[List[int]] = None,
+                            progress_cb=None) -> str:
     """PDF'i sayfa-cache'li Markdown'a çevirir; birleşik metni döner."""
     n = _page_count(pdf_path)
     target = pages or list(range(1, n + 1))
@@ -116,17 +120,19 @@ def extract_pdf_to_markdown(pdf_path: str, pages: Optional[List[int]] = None) ->
                 cache.name)
 
     parts: List[str] = []
-    for page in target:
+    for i, page in enumerate(target, 1):
         md_file = cache / f"page_{page:03d}.md"
         if md_file.exists():
             logger.debug("cache hit: sayfa %d", page)
             md = md_file.read_text(encoding="utf-8")
+            kaynak = "cache"
         elif has_text:
             out = subprocess.run(
                 ["pdftotext", "-layout", "-f", str(page), "-l", str(page),
                  pdf_path, "-"], capture_output=True, text=True, check=True, encoding='utf-8', errors="replace")
             md = out.stdout
             md_file.write_text(md, encoding="utf-8")
+            kaynak = "pdftotext"
         else:
             with tempfile.TemporaryDirectory() as tmp:
                 img = _rasterize_page(pdf_path, page, Path(tmp))
@@ -134,5 +140,8 @@ def extract_pdf_to_markdown(pdf_path: str, pages: Optional[List[int]] = None) ->
                 md = _vision_page_to_md(img)
             md_file.write_text(md, encoding="utf-8")
             time.sleep(VISION_COOLDOWN)   # RPM freni: sadece vision sonrası
+            kaynak = "vision"
         parts.append(f"<!-- page:{page} -->\n{md}")
+        if progress_cb:
+            progress_cb("extract", i, len(target), f"sayfa {page} ({kaynak})")
     return "\n\n".join(parts)
