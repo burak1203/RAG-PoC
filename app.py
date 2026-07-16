@@ -1,81 +1,164 @@
-"""İhale Asistanı — demo arayüzü (Streamlit).
+"""İhale Asistanı — demo arayüzü (Streamlit, chat + upload).
 Çalıştırma: streamlit run app.py
 """
+from pathlib import Path
+
 import streamlit as st
 
 import config
 import sql_store
-from pipeline import answer_question
+from pipeline import answer_question, run_ingest
 
 config.setup_logging()
+config.ensure_dirs()
 st.set_page_config(page_title="İhale Asistanı PoC", layout="wide")
 
-# --- Sol panel: işlenmiş doküman seçimi
-conn = sql_store.get_conn()
-docs = conn.execute(
-    "SELECT DISTINCT ikn FROM documents ORDER BY ikn").fetchall()
-conn.close()
-if not docs:
-    st.error("İşlenmiş doküman yok. Önce: python pipeline.py ingest ...")
-    st.stop()
+UPLOAD_DIR = config.BASE_DIR / "uploads"
+UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
-st.sidebar.title("İhale Asistanı")
-ikn = st.sidebar.selectbox("İhale (İKN)", [d["ikn"] for d in docs])
+if "messages" not in st.session_state:
+    st.session_state.messages = []
+if "active_ikn" not in st.session_state:
+    st.session_state.active_ikn = None
 
-conn = sql_store.get_conn()
-items = sql_store.all_items(conn, ikn)
-conn.close()
-st.sidebar.caption(f"{len(items)} kalem yüklü")
-with st.sidebar.expander("Alım listesi"):
-    for r in items:
-        qty = f"{r['quantity']} {r['unit'] or ''}".strip() \
-            if r["quantity"] is not None else "-"
-        st.write(f"• {r['name']}: {qty}")
 
-# --- Ana panel: soru-cevap
-st.title("Şartname Soru-Cevap")
-st.caption("Cevaplar yalnızca doküman içeriğinden gelir; her iddia "
-           "madde numarası ve sayfa ile kaynaklanır.")
+def _iknler():
+    conn = sql_store.get_conn()
+    rows = conn.execute("SELECT DISTINCT ikn FROM documents ORDER BY ikn").fetchall()
+    conn.close()
+    return [r["ikn"] for r in rows]
 
-q = st.text_input("Sorunuz:", placeholder="örn. Tip-8 kameranın IR mesafesi nedir?")
-if q:
-    with st.spinner("Aranıyor..."):
-        res = answer_question(ikn, q)
 
+def _render_answer(res):
+    """answer_question çıktısını chat balonu içinde çizer."""
     if res["mode"] in ("multi", "general_list"):
-        başlık = ("Alım listesi" if res["mode"] == "general_list"
+        baslik = ("Alım listesi" if res["mode"] == "general_list"
                   else f"{len(res['items'])} kalem eşleşti")
-        st.subheader(f"{başlık} ({len(res['items'])} kalem)")
+        st.markdown(f"**{baslik} ({len(res['items'])} kalem):**")
         for r in res["items"]:
-            qty = f"{r['quantity']} {r['unit'] or ''}".strip() \
-                if r["quantity"] is not None else "miktar belirtilmemiş"
-            spec = "✅ şartname VAR" if r["spec_available"] else "⚠️ şartname YOK"
-            st.markdown(f"**{r['name']}** — {qty} · `{r['source']}` · {spec}")
-        st.info("Özellik detayı için tek kalem sorun.")
-    else:
-        if res["router_note"]:
-            st.warning(res["router_note"])
-        if res["items"]:
-            r = res["items"][0]
-            qty = f"{r['quantity']} {r['unit'] or ''}".strip() \
-                if r["quantity"] is not None else "miktar belirtilmemiş"
-            spec = "✅ VAR" if r["spec_available"] else "⚠️ YOK"
-            st.success(f"**{r['name']}** — {qty} "
-                       f"(kaynak: {r['source']}, şartname: {spec})")
-        if res["fallback"]:
-            st.warning("Kalem filtresi sonuçsuz kaldı; genel aramadan bulundu.")
-        if not res["hits"]:
-            st.error("Bu soruya dair içerik dokümanda BULUNAMADI.")
-        elif res.get("low_confidence"):
-            st.error("Bu soruya GÜVENİLİR cevap bulunamadı. En yakın "
-                     "içerikler düşük güvenle aşağıda gösteriliyor.")
-        for h in res["hits"]:
-            m = h["metadata"]
-            cite = f"md. {m['madde_path']}" if m["madde_path"] \
-                else m["section_title"]
-            low = h["distance"] > config.MAX_GOOD_DISTANCE
-            title = f"{m['title_path']} — Teknik Şartname {cite}, s.{m['page']}"
-            if low:
-                title += "  ⚠️ düşük güven"
-            with st.expander(title, expanded=not low):
-                st.text(h["text"])
+            qty = (f"{r['quantity']} {r['unit'] or ''}".strip()
+                   if r["quantity"] is not None else "miktar belirtilmemiş")
+            spec = "✅" if r["spec_available"] else "⚠️ şartname YOK"
+            st.markdown(f"- **{r['name']}** — {qty} · `{r['source']}` {spec}")
+        st.caption("Özellik detayı için tek kalem sorun.")
+        return
+    if res["router_note"]:
+        st.warning(res["router_note"])
+    if res["items"]:
+        r = res["items"][0]
+        qty = (f"{r['quantity']} {r['unit'] or ''}".strip()
+               if r["quantity"] is not None else "miktar belirtilmemiş")
+        st.success(f"**{r['name']}** — {qty} (kaynak: {r['source']}, "
+                   f"şartname: {'VAR' if r['spec_available'] else 'YOK'})")
+    if res["fallback"]:
+        st.warning("Kalem filtresi sonuçsuz kaldı; genel aramadan bulundu.")
+    if not res["hits"]:
+        st.error("Bu soruya dair içerik dokümanda BULUNAMADI.")
+    elif res.get("low_confidence"):
+        st.error("Bu soruya GÜVENİLİR cevap bulunamadı. En yakın içerikler "
+                 "düşük güvenle aşağıda gösteriliyor.")
+    for h in res["hits"]:
+        m = h["metadata"]
+        cite = f"md. {m['madde_path']}" if m["madde_path"] else m["section_title"]
+        low = h["distance"] > config.MAX_GOOD_DISTANCE
+        title = f"{m['title_path']} — Teknik Şartname {cite}, s.{m['page']}"
+        if low:
+            title += "  ⚠️ düşük güven"
+        with st.expander(title, expanded=not low):
+            st.text(h["text"])
+
+
+# ---------------- Sidebar: İhaleler / Yükle ----------------
+with st.sidebar:
+    st.title("İhale Asistanı")
+    tab_ihale, tab_yukle = st.tabs(["İhaleler", "Doküman Yükle"])
+
+    with tab_ihale:
+        iknler = _iknler()
+        if not iknler:
+            st.info("Henüz işlenmiş doküman yok. 'Doküman Yükle' sekmesini kullanın.")
+        else:
+            secim = st.selectbox("İhale (İKN)", iknler)
+            if secim != st.session_state.active_ikn:
+                st.session_state.active_ikn = secim
+                st.session_state.messages = []   # ihale değişti, sohbet sıfır
+            conn = sql_store.get_conn()
+            items = sql_store.all_items(conn, secim)
+            conn.close()
+            st.caption(f"{len(items)} kalem yüklü")
+            with st.expander("Alım listesi"):
+                for r in items:
+                    qty = (f"{r['quantity']} {r['unit'] or ''}".strip()
+                           if r["quantity"] is not None else "-")
+                    st.write(f"• {r['name']}: {qty}")
+
+    with tab_yukle:
+        files = st.file_uploader("PDF seçin (birden çok olabilir)",
+                                 type="pdf", accept_multiple_files=True)
+        for f in files or []:
+            with st.container(border=True):
+                st.write(f"📄 {f.name}")
+                ikn_in = st.text_input("İKN", key=f"ikn_{f.name}",
+                                       placeholder="örn. 2026/1042282")
+                if st.button("İşle", key=f"go_{f.name}", disabled=not ikn_in):
+                    dest = UPLOAD_DIR / f.name
+                    dest.write_bytes(f.getbuffer())
+                    with st.status(f"{f.name} işleniyor...",
+                                   expanded=True) as status:
+                        pbar = st.progress(0.0)
+                        ptext = st.empty()
+
+                        def cb(stage, done, total, note):
+                            oran = done / total if total else 0.0
+                            etiket = {"extract": "Sayfa çıkarma",
+                                      "split": "Madde ağacı", "bom": "Alım listesi",
+                                      "link": "Eşleştirme", "embed": "Embedding"}
+                            pbar.progress(min(oran, 1.0))
+                            ptext.text(f"{etiket.get(stage, stage)}: "
+                                       f"{done}/{total} {note}")
+
+                        try:
+                            r = run_ingest(ikn_in, pdf=str(dest), progress_cb=cb)
+                        except Exception as e:
+                            status.update(label="HATA", state="error")
+                            st.error(str(e))
+                        else:
+                            status.update(label="Tamamlandı", state="complete")
+                            st.markdown(
+                                f"**{r['n_items']} kalem** ({r['bom_source']}) · "
+                                f"**{r['n_linked_chunks']}/{r['n_total']}** chunk "
+                                f"etiketli · **{r['n_spec']}** kalem şartnameli")
+                            if r["orphan_secs"]:
+                                with st.expander(
+                                        f"Yetim bölüm ({len(r['orphan_secs'])})"):
+                                    st.write(" | ".join(r["orphan_secs"]))
+                            if r["no_spec"]:
+                                with st.expander(
+                                        f"Şartnamesiz kalem ({len(r['no_spec'])})"):
+                                    st.write(" | ".join(r["no_spec"]))
+                            st.info("'İhaleler' sekmesinden seçip soru sorabilirsiniz.")
+
+# ---------------- Orta alan: chat ----------------
+st.title("Şartname Soru-Cevap")
+if not st.session_state.active_ikn:
+    st.info("Soldan bir ihale seçin veya doküman yükleyin.")
+    st.stop()
+st.caption(f"Aktif ihale: {st.session_state.active_ikn} — cevaplar yalnızca "
+           "doküman içeriğinden gelir, her iddia madde+sayfa kaynaklıdır.")
+
+for msg in st.session_state.messages:
+    with st.chat_message(msg["role"]):
+        if msg["role"] == "user":
+            st.write(msg["content"])
+        else:
+            _render_answer(msg["content"])
+
+if q := st.chat_input("örn. Tip-8 kameranın IR mesafesi nedir?"):
+    st.session_state.messages.append({"role": "user", "content": q})
+    with st.chat_message("user"):
+        st.write(q)
+    with st.chat_message("assistant"):
+        with st.spinner("Aranıyor..."):
+            res = answer_question(st.session_state.active_ikn, q)
+        _render_answer(res)
+    st.session_state.messages.append({"role": "assistant", "content": res})

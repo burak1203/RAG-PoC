@@ -44,23 +44,28 @@ def cmd_extract(args) -> int:
     print(f"Markdown yazıldı: {out} ({len(md)} karakter)")
     return 0
 
-
-def cmd_ingest(args) -> int:
+def run_ingest(ikn: str, pdf: str = None, md_path: str = None, md_text: str = None,
+               docx: str = None, pages=None, use_llm_link: bool = True,
+               dry_run: bool = False, progress_cb=None) -> dict:
+    """Ingest çekirdeği. CLI ve UI ortak kullanır. Rapor dict'i döner."""
     config.ensure_dirs()
-    ikn = args.ikn
-    source = args.md or args.pdf
+    source = md_path or pdf
     doc_id = slugify(Path(source).stem)[:40]
 
-    md = _load_markdown(args)
+    if md_text is None:
+        if md_path:
+            md_text = Path(md_path).read_text(encoding="utf-8")
+        else:
+            from extract import extract_pdf_to_markdown
+            md_text = extract_pdf_to_markdown(pdf, pages=pages,
+                                              progress_cb=progress_cb)
 
-    # 1) Chunk üretimi (madde ağacı)
-    chunks = make_chunks(md, ikn=ikn, doc_id=doc_id)
-    # BOM tablosu içeren chunk'ları işaretle (yapı sinyali: parser'ın
-    # kalem çıkarabildiği tablo). Aramalar bu chunk'ları varsayılan dışlar.
-    from bom import bom_from_markdown_table
+    if progress_cb: progress_cb("split", 0, 1, "madde ağacı kuruluyor")
+    chunks = make_chunks(md_text, ikn=ikn, doc_id=doc_id)
+    from bom import bom_from_markdown_table, get_bom
     bom_logger = logging.getLogger("bom")
     old_level = bom_logger.level
-    bom_logger.setLevel(logging.WARNING)   # chunk başına log spam'ini sustur
+    bom_logger.setLevel(logging.WARNING)
     n_bom_chunks = 0
     for c in chunks:
         is_bom = len(bom_from_markdown_table(c.text)) >= 3
@@ -69,72 +74,79 @@ def cmd_ingest(args) -> int:
     bom_logger.setLevel(old_level)
     logger.info("BOM tablosu içeren %d chunk işaretlendi", n_bom_chunks)
     if not chunks:
-        logger.error("Chunk üretilemedi; doküman yapısı okunamamış olabilir.")
-        return 1
+        raise RuntimeError("Chunk üretilemedi; doküman yapısı okunamamış olabilir.")
 
-    # 2) BOM (cetvel > sanal tablo > LLM)
-    items = get_bom(md, cetvel_path=args.docx)
+    if progress_cb: progress_cb("bom", 0, 1, "alım listesi çıkarılıyor")
+    items = get_bom(md_text, cetvel_path=docx)
     if not items:
         logger.warning("BOM boş: adet soruları cevaplanamaz, özellik araması çalışır.")
 
-    # 3) Linking
+    if progress_cb: progress_cb("link", 0, 1, "kalem-bölüm eşleştirme")
     from splitter import sections_at_level
-    sections = level2_sections(md)
-    links = link_all(sections, items, use_llm=not args.no_llm_link)
-    links.update(link_deep(sections_at_level(md, 3), items, links))
-    links.update(link_deep(sections_at_level(md, 1), items, links))
+    sections = level2_sections(md_text)
+    links = link_all(sections, items, use_llm=use_llm_link)
+    links.update(link_deep(sections_at_level(md_text, 3), items, links))
+    links.update(link_deep(sections_at_level(md_text, 1), items, links))
     apply_links(chunks, links)
 
-    # 4) Kalıcılaştırma
     conn = sql_store.get_conn()
     sql_store.upsert_document(conn, f"{ikn}::{doc_id}", ikn, "sartname", source)
     sql_store.upsert_bom(conn, ikn, items)
+    sql_store.reset_spec_available(conn, ikn)
     linked_slugs = sorted(set(links.values()))
-    sql_store.reset_spec_available(conn, ikn)   # bayrak bu koşunun gerçeğini yansıtsın
     sql_store.mark_spec_available(conn, ikn, linked_slugs)
 
-    if args.dry_run:
+    if dry_run:
         logger.warning("--dry-run: embedding/Chroma adımı ATLANDI.")
     else:
         import vector_store
-        vector_store.upsert_chunks(vector_store.get_collection(), chunks)
+        vector_store.upsert_chunks(vector_store.get_collection(), chunks,
+                                   progress_cb=progress_cb)
 
-    # 5) Rapor
-    n_child = sum(1 for c in chunks if c.metadata["level"] == "child")
-    n_linked = sum(1 for c in chunks if c.metadata["linked"])
     l2_paths = {s["madde_path"] for s in sections}
-    n_l2 = sum(1 for p in links if p in l2_paths)
-    print("\n================= INGEST RAPORU =================")
-    print(f"İKN / doc_id         : {ikn} / {doc_id}")
-    print(f"BOM                  : {len(items)} kalem "
-          f"(kaynak: {items[0].source if items else '-'})")
-    print(f"Chunk                : {n_child} child + {len(chunks)-n_child} parent")
-    print(f"Bölüm eşleşmesi      : {n_l2}/{len(sections)} seviye-2 "
-          f"(+{len(links) - n_l2} derin tur)")
-    print(f"Etiketlenen chunk    : {n_linked}/{len(chunks)}")
-    print(f"spec_available       : {len(linked_slugs)} kalem")
-    # Yetim raporu
-    orphan_secs = sorted({c.metadata["section_title"] for c in chunks
-                          if not c.metadata["linked"]})
-    no_spec = [r["name"] for r in sql_store.all_items(conn, ikn)
-               if not r["spec_available"]]
-    print(f"--- YETİM RAPORU " + "-" * 32)
-    print(f"Kaleme bağlanamayan bölüm ({len(orphan_secs)}): "
-          f"{' | '.join(orphan_secs) or '-'}")
-    print(f"Şartnamesi bulunamayan kalem ({len(no_spec)}): "
-          f"{' | '.join(no_spec) or '-'}")
-    if args.dry_run and chunks:
-        sample = next((c for c in chunks
-                       if c.metadata["level"] == "child" and c.metadata["linked"]),
-                      None)
-        if sample:
-            print("--- örnek chunk " + "-" * 33)
-            print(sample.text[:450])
-            print("--- metadata:", {k: sample.metadata[k] for k in
-                                    ("madde_path", "item_slug", "page", "title_path")})
-        else:
-            print("--- örnek chunk yok (hiçbir chunk kaleme bağlanamadı)")
+    report = {
+        "ikn": ikn, "doc_id": doc_id,
+        "n_items": len(items),
+        "bom_source": items[0].source if items else "-",
+        "n_child": sum(1 for c in chunks if c.metadata["level"] == "child"),
+        "n_total": len(chunks),
+        "n_l2": sum(1 for p in links if p in l2_paths),
+        "n_sections": len(sections),
+        "n_links": len(links),
+        "n_linked_chunks": sum(1 for c in chunks if c.metadata["linked"]),
+        "n_spec": len(linked_slugs),
+        "orphan_secs": sorted({c.metadata["section_title"] for c in chunks
+                               if not c.metadata["linked"]}),
+        "no_spec": [r["name"] for r in sql_store.all_items(conn, ikn)
+                    if not r["spec_available"]],
+    }
     conn.close()
+    return report
+
+def cmd_ingest(args) -> int:
+    try:
+        r = run_ingest(args.ikn, pdf=args.pdf, md_path=args.md, docx=args.docx,
+                       pages=None if not args.pages else list(range(
+                           int(args.pages.split("-")[0]),
+                           int(args.pages.split("-")[1]) + 1)),
+                       use_llm_link=not args.no_llm_link, dry_run=args.dry_run)
+    except RuntimeError as e:
+        logger.error("%s", e)
+        return 1
+    print("\n================= INGEST RAPORU =================")
+    print(f"İKN / doc_id         : {r['ikn']} / {r['doc_id']}")
+    print(f"BOM                  : {r['n_items']} kalem (kaynak: {r['bom_source']})")
+    print(f"Chunk                : {r['n_child']} child + {r['n_total']-r['n_child']} parent")
+    print(f"Bölüm eşleşmesi      : {r['n_l2']}/{r['n_sections']} seviye-2 "
+          f"(+{r['n_links'] - r['n_l2']} derin tur)")
+    print(f"Etiketlenen chunk    : {r['n_linked_chunks']}/{r['n_total']}")
+    print(f"spec_available       : {r['n_spec']} kalem")
+    print("--- YETİM RAPORU " + "-" * 32)
+    print(f"Kaleme bağlanamayan bölüm ({len(r['orphan_secs'])}): "
+          f"{' | '.join(r['orphan_secs']) or '-'}")
+    print(f"Şartnamesi bulunamayan kalem ({len(r['no_spec'])}): "
+          f"{' | '.join(r['no_spec']) or '-'}")
+    print("=================================================\n")
     return 0
 
 _LIST_INTENT_TOKENS = {
