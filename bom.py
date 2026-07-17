@@ -88,9 +88,16 @@ def bom_from_markdown_table(markdown: str) -> List[BomItem]:
 
 # ------------------------------------------------ 3) LLM fallback yolu
 _LLM_PROMPT = """Aşağıda bir kamu ihalesi dokümanının ilk bölümleri var.
-Bu ihalede satın alınacak kalemleri çıkar. SADECE şu şemada geçerli JSON döndür:
+Bu ihalede SATIN ALINACAK kalemleri çıkar. SADECE şu şemada geçerli JSON döndür:
 {"items":[{"name":"...","unit":"adet|set|... veya null","quantity": tamsayı veya null}]}
-Kural: metinde geçmeyen kalem uydurma; miktar belirsizse null bırak; açıklama ekleme.
+Kurallar:
+- Kalem = ihale kapsamında tedarik edilen ürün/hizmet. Genelde bölüm başlıklarında
+  geçer (örn. 'TİP-1 GÜVENLİK DUVARI (2 Adet)').
+- Cihazın ÖZELLİĞİ veya YETENEĞİ kalem DEĞİLDİR: port sayısı, disk kapasitesi,
+  oturum limiti, desteklenen protokol (DHCP, OSPF vb.), oluşturulabilen sanal
+  yapılar gibi teknik değerleri listeye ALMA.
+- Metinde geçmeyen kalem uydurma; miktar belirsizse null bırak; emin olmadığını
+  listeye YAZMA; açıklama ekleme.
 
 DOKÜMAN:
 """
