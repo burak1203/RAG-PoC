@@ -41,6 +41,15 @@ def _render_answer(res):
             spec = "✅" if r["spec_available"] else "⚠️ şartname YOK"
             st.markdown(f"- **{r['name']}** — {qty} · `{r['source']}` {spec}")
         st.caption("Özellik detayı için tek kalem sorun.")
+        if res["items"]:
+            r = res["items"][0]
+            qty = (f"{r['quantity']} {r['unit'] or ''}".strip()
+                if r["quantity"] is not None else "miktar belirtilmemiş")
+            st.success(f"**{r['name']}** — {qty} (kaynak: {r['source']}, "
+                    f"şartname: {'VAR' if r['spec_available'] else 'YOK'})")
+            if r["source"] == "virtual_llm":
+                st.caption("⚠️ Bu kalem LLM çıkarımıdır (dokümanda alım tablosu "
+                        "yok); ad ve miktar doğrulanmalıdır.")
         return
     if res["router_note"]:
         st.warning(res["router_note"])
@@ -50,6 +59,9 @@ def _render_answer(res):
                if r["quantity"] is not None else "miktar belirtilmemiş")
         st.success(f"**{r['name']}** — {qty} (kaynak: {r['source']}, "
                    f"şartname: {'VAR' if r['spec_available'] else 'YOK'})")
+        if any(r["source"] == "virtual_llm" for r in res["items"]):
+            st.caption("⚠️ `virtual_llm` kaynaklı kalemler LLM çıkarımıdır; "
+                       "liste hatalı/eksik olabilir.")
     if res["fallback"]:
         st.warning("Kalem filtresi sonuçsuz kaldı; genel aramadan bulundu.")
     if not res["hits"]:
@@ -86,6 +98,10 @@ with st.sidebar:
             items = sql_store.all_items(conn, secim)
             conn.close()
             st.caption(f"{len(items)} kalem yüklü")
+            if items and all(r["source"] == "virtual_llm" for r in items):
+                st.warning("Alım listesi dokümanda tablo olarak bulunamadı; "
+                           "LLM çıkarımıdır. Kalem listesi hatalı veya eksik "
+                           "olabilir.")
             with st.expander("Alım listesi"):
                 for r in items:
                     qty = (f"{r['quantity']} {r['unit'] or ''}".strip()

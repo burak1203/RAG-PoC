@@ -257,6 +257,9 @@ def cmd_ask(args) -> int:
         print(f"[router] kalem: {item['name']} (slug={item['slug']})")
         print(f"[SQL]    {item['name']}: {qty} (kaynak: {item['source']}, "
               f"şartname: {'VAR' if item['spec_available'] else 'YOK'})")
+        if item["source"] == "virtual_llm":
+            print("         (UYARI: kalem LLM çıkarımı — dokümanda alım "
+                  "tablosu yok; ad/miktar doğrulanmalı)")
     else:
         print("[router] Soru alım listesindeki bir kalemle eşleştirilemedi; "
               "GENEL ARAMA yapılıyor.")
