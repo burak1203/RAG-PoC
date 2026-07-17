@@ -37,7 +37,12 @@ Sayfayı yapısal Markdown'a çevir. KURALLAR (katı):
    '6. KAMERALAR' -> '# 6. KAMERALAR'
    '6.9. Tip-8 Kamera' -> '## 6.9. Tip-8 Kamera'
    '6.9.3. Lens ve Dori Mesafeleri' -> '### 6.9.3. Lens ve Dori Mesafeleri'
-3. Numaralı gereksinim paragrafları (örn. '6.9.2.5. 60 metre IR mesafesi olmalıdır.') başlık DEĞİLDİR; numarasıyla birlikte düz satır olarak yaz. İçerik numaralarını (örn. 6.6.1.1.) KESİNLİKLE kısaltma.
+3. Numaralı gereksinim paragrafları başlık DEĞİLDİR; numarasıyla birlikte düz satır olarak yaz.
+   Ayırt etme kuralı: başlık KISA BİR ADDIR ('6.9.3. Lens ve Dori Mesafeleri');
+   'olmalıdır/edilmelidir/sağlamalıdır' gibi yüklemle biten TAM CÜMLE başlık olamaz.
+   YANLIŞ örnek: '### 3.7. Teklif edilen güvenlik duvarı çözümünün işletim sistemi update,
+   hotfix install gibi tüm işlemleri ara yüzünden yapılabilmelidir.' — bu bir gereksinimdir,
+   '#' olmadan düz satır yazılır. İçerik numaralarını (örn. 6.6.1.1.) KESİNLİKLE kısaltma.
 4. Tabloları Markdown tablosu olarak yaz; hücre değerlerini aynen koru.
 5. Sayfa üstbilgisi, altbilgisi, sayfa numarası, kurum logosu, filigran, kaşe ve ıslak imzaları TAMAMEN YOK SAY.
 6. Okunamayan karakter için [?] yaz; asla tahmin ederek kelime uydurma.
