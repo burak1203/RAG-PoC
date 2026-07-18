@@ -296,8 +296,13 @@ def cmd_ask(args) -> int:
         tag = f" [{' · '.join(tags)}]" if tags else ""
         print(f"\n[VEKTÖR]{tag} {m['title_path']}  (Kaynak: Teknik Şartname "
               f"{cite}, s.{h['metadata']['page']}, dist={h['distance']})")
-        # print(h["text"][:400])
-        print(h["text"])
+        
+        q_toks = [t for t in slugify(args.q).split("_") if len(t) >= 4]
+        for ln in h["text"].splitlines():
+            l_toks = [t for t in slugify(ln).split("_") if len(t) >= 4]
+            mark = "► " if any(tok_match(lt, qt) for lt in l_toks
+                               for qt in q_toks) else "  "
+            print(mark + ln)
     conn.close()
     return 0
 

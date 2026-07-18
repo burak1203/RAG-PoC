@@ -4,9 +4,11 @@
 from pathlib import Path
 
 import streamlit as st
-
+import html as _html
 import config
 import sql_store
+import re as _re
+from splitter import slugify, tok_match
 from pipeline import answer_question, run_ingest
 
 config.setup_logging()
@@ -28,8 +30,41 @@ def _iknler():
     conn.close()
     return [r["ikn"] for r in rows]
 
+_STOP = {"OLMALIDIR", "OLMALI", "OLACAKTIR", "OLACAK", "NEDIR", "KADAR",
+         "SAHIP", "HANGI", "MINIMUM", "MAKSIMUM", "ADET", "CIHAZ", "CIHAZI",
+         "DESTEKLEMELIDIR", "GEREKLI", "GEREKIR", "SISTEM", "SISTEMI",
+         "SISTEMINDE", "TEKLIF", "EDILECEK"}
 
-def _render_answer(res):
+def _q_tokens(question: str, exclude_slugs=None) -> list:
+    toks = [t for t in slugify(question).split("_") if len(t) >= 4 and t not in _STOP]
+    if exclude_slugs:
+        ex = {t for s in exclude_slugs for t in s.split("_")}
+        toks = [t for t in toks
+                if not any(tok_match(t, e) for e in ex if len(e) >= 4)]
+    return toks
+
+
+def _line_matches(line: str, q_toks: list) -> bool:
+    l_toks = [t for t in slugify(line).split("_") if len(t) >= 4]
+    return any(tok_match(lt, qt) for lt in l_toks for qt in q_toks)
+
+
+def _highlight(text: str, q_toks: list):
+    out, hit = [], False
+    for line in text.splitlines():
+        if line.strip().startswith("["):
+            out.append(line)
+            continue
+        esc = _html.escape(line)
+        if line.strip() and _line_matches(line, q_toks):
+            out.append(f'<span style="background-color:#5c4d00; color:#ffffff; padding:2px 4px; border-radius:3px; font-weight:bold;">&#9658; {esc}</span>')
+            hit = True
+        else:
+            out.append(esc)
+    return "<br>".join(out), hit
+
+
+def _render_answer(res, question=None):
     """answer_question çıktısını chat balonu içinde çizer."""
     if res["mode"] in ("multi", "general_list"):
         baslik = ("Alım listesi" if res["mode"] == "general_list"
@@ -69,6 +104,9 @@ def _render_answer(res):
     elif res.get("low_confidence"):
         st.error("Bu soruya GÜVENİLİR cevap bulunamadı. En yakın içerikler "
                  "düşük güvenle aşağıda gösteriliyor.")
+    # Soru tokenlarını al, ama eşleşen kalemlerin isimlerini (slug) DAHİL ETME
+    q_toks = _q_tokens(question, [r["slug"] for r in res.get("items", [])]) if question else []
+    any_hit = False
     for h in res["hits"]:
         m = h["metadata"]
         cite = f"md. {m['madde_path']}" if m["madde_path"] else m["section_title"]
@@ -76,8 +114,17 @@ def _render_answer(res):
         title = f"{m['title_path']} — Teknik Şartname {cite}, s.{m['page']}"
         if low:
             title += "  ⚠️ düşük güven"
+        text = h["text"]
+        if q_toks:
+            text, hit = _highlight(text, q_toks)
+            any_hit = any_hit or hit
         with st.expander(title, expanded=not low):
-            st.text(h["text"])
+            if q_toks:
+                st.markdown(text, unsafe_allow_html=True)
+            else:
+                st.text(text)
+    if res["hits"] and q_toks and not any_hit:
+        st.warning("Soru terimleri getirilen maddelerde birebir geçmiyor; içerik yine de ilgili olabilir, kontrol edin.")
 
 
 # ---------------- Sidebar: İhaleler / Yükle ----------------
@@ -167,7 +214,7 @@ for msg in st.session_state.messages:
         if msg["role"] == "user":
             st.write(msg["content"])
         else:
-            _render_answer(msg["content"])
+            _render_answer(msg["content"], msg.get("question"))
 
 if q := st.chat_input("örn. Tip-8 kameranın IR mesafesi nedir?"):
     st.session_state.messages.append({"role": "user", "content": q})
@@ -176,5 +223,6 @@ if q := st.chat_input("örn. Tip-8 kameranın IR mesafesi nedir?"):
     with st.chat_message("assistant"):
         with st.spinner("Aranıyor..."):
             res = answer_question(st.session_state.active_ikn, q)
-        _render_answer(res)
-    st.session_state.messages.append({"role": "assistant", "content": res})
+        _render_answer(res, q)
+    st.session_state.messages.append(
+        {"role": "assistant", "content": res, "question": q})
