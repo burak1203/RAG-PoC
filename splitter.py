@@ -134,9 +134,10 @@ def build_tree(markdown: str) -> Node:
             stack.append(node)
             if remainder:
                 node.own_lines.append(remainder)
-        else:
-            if line.strip():
-                stack[-1].own_lines.append(line.strip())
+        elif remainder:
+            stack[-1].own_lines.append(remainder.strip())
+        elif line.strip():
+            stack[-1].own_lines.append(line.strip())
     return root
 
 
