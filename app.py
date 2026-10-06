@@ -216,7 +216,7 @@ for msg in st.session_state.messages:
         else:
             _render_answer(msg["content"], msg.get("question"))
 
-if q := st.chat_input("örn. Tip-8 kameranın IR mesafesi nedir?"):
+if q := st.chat_input("örn. bu ihalede neler alınacak?"):
     st.session_state.messages.append({"role": "user", "content": q})
     with st.chat_message("user"):
         st.write(q)
